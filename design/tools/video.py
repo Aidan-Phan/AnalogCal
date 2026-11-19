@@ -73,25 +73,20 @@ def mix(a, b, k):
 def detail_screen(theme, now, e):
     t = THEMES[theme]
     col = t["events"][e.cal % 5]
-    status = "IN " + countdown(e, now).replace("M", " MIN").replace("H", " HR") if e.start > now else "NOW"
-    nxt = EVENTS[EVENTS.index(e) + 1] if EVENTS.index(e) + 1 < len(EVENTS) else None
+    # Same fields as the app's EventDetailView: name, time range, place (if any), calendar name.
     s = [f'<rect width="{SW}" height="{SH}" fill="{t["bg"]}"/>',
-         f'<text x="40" y="58" font-family="{FONT}" font-size="22" font-weight="600" fill="{t["accent"]}">‹ Today</text>',
+         f'<text x="40" y="60" font-family="{FONT}" font-size="30" font-weight="600" fill="{t["accent"]}">‹</text>',
          system_clock(now, light=theme == "chalk"),
-         f'<rect x="40" y="96" width="6" height="104" rx="3" fill="{col}"/>',
-         f'<text x="62" y="118" font-family="{FONT}" font-size="15" font-weight="700" letter-spacing="1" fill="{col}">{status}</text>',
-         f'<text x="62" y="156" font-family="{FONT}" font-size="34" font-weight="700" fill="{t["text"]}">{e.title}</text>',
-         f'<text x="62" y="192" font-family="{FONT}" font-size="20" fill="{t["label"]}">{fmt_time(e.start, False)} – {fmt_time(e.end)}</text>',
-         f'<rect x="32" y="222" width="332" height="104" rx="20" fill="{t["track"]}"/>',
-         f'<circle cx="62" cy="256" r="7" fill="none" stroke="{t["label"]}" stroke-width="2"/>',
-         f'<text x="82" y="263" font-family="{FONT}" font-size="19" fill="{t["text"]}">{e.place or "No location"}</text>',
-         f'<rect x="55" y="286" width="14" height="13" rx="3" fill="none" stroke="{t["label"]}" stroke-width="2"/>',
-         f'<text x="82" y="300" font-family="{FONT}" font-size="19" fill="{t["text"]}">Google · Classes</text>']
-    if nxt:
-        nc = t["events"][nxt.cal % 5]
-        s.append(f'<rect x="40" y="364" width="5" height="40" rx="2.5" fill="{nc}"/>'
-                 f'<text x="58" y="380" font-family="{FONT}" font-size="14" font-weight="700" letter-spacing="1" fill="{t["label"]}">THEN</text>'
-                 f'<text x="58" y="402" font-family="{FONT}" font-size="19" font-weight="600" fill="{t["text"]}">{nxt.title} · {fmt_time(nxt.start)}</text>')
+         f'<rect x="40" y="100" width="6" height="78" rx="3" fill="{col}"/>',
+         f'<text x="62" y="134" font-family="{FONT}" font-size="34" font-weight="700" fill="{t["text"]}">{e.title}</text>',
+         f'<text x="62" y="170" font-family="{FONT}" font-size="20" fill="{t["label"]}">{fmt_time(e.start, False)} – {fmt_time(e.end)}</text>']
+    y = 222
+    if e.place:
+        s.append(f'<circle cx="47" cy="{y - 7}" r="7" fill="none" stroke="{t["label"]}" stroke-width="2"/>'
+                 f'<text x="66" y="{y}" font-family="{FONT}" font-size="19" fill="{t["text"]}">{e.place}</text>')
+        y += 38
+    s.append(f'<rect x="40" y="{y - 14}" width="14" height="13" rx="3" fill="none" stroke="{t["label"]}" stroke-width="2"/>'
+             f'<text x="66" y="{y}" font-family="{FONT}" font-size="19" fill="{t["text"]}">Classes</text>')
     return "".join(s)
 
 
@@ -241,7 +236,7 @@ def s_doubletap(t, d):
     rip = ripple(cx, cy, (t - 0.7) / 0.5) + ripple(cx, cy, (t - 0.95) / 0.5)
     tag = labels_tag("Double tap", 380, 640, 1 - ease((t - 1.6) / 0.4) if t > 0.5 else ease((t - 0.3) / 0.3))
     return (bg() + place(scr) + rip + tag +
-            caption("Double tap to open it", "Pinch your fingers, or tap an arc,\nfor time, place and calendar.") + fade(t, d))
+            caption("Double tap to open it", "Tap finger and thumb together twice,\nor tap an arc, for time, place\nand calendar.") + fade(t, d))
 
 
 def s_settings(t, d):
@@ -291,14 +286,14 @@ def s_date(t, d):
     hl = next(i for i, e in enumerate(EVENTS) if e.end > now)
     scr = face(State(theme="amethyst", now=now, highlight=hl, seconds=False))
     return (bg() + place(scr) +
-            caption("The date stays clear", "When the hands reach the top,\nthe date hops down to 6 o'clock.") + fade(t, d))
+            caption("The date moves aside", "When more hands are near 12 than 6,\nthe date moves down to 6 o'clock.") + fade(t, d))
 
 
 def s_reminder(t, d):
     now = 9 + 50 / 60 + t / 3600
     scr = face(State(theme="amethyst", now=now)) + banner((t - 0.6) / 0.5, now)
     return (bg() + place(scr) +
-            caption("A tap before every event", "Reminders 10 minutes ahead,\neven while the app is open.") + fade(t, d))
+            caption("Reminders before events", "10 minutes ahead by default,\neven while the app is open.") + fade(t, d))
 
 
 def s_complications(t, d):
@@ -313,7 +308,8 @@ def s_end(t, d):
     c = watch(face(State(theme="chalk", now=now, dim=True)), "chalk", 930, 150, 0.72, case_color=CASE)
     txt = ('<text x="80" y="320" font-family="Inter" font-size="64" font-weight="700" fill="#FFFFFF">AnalogCal</text>'
            '<text x="82" y="372" font-family="Inter" font-size="26" font-weight="600" fill="#999FFF">github.com/Aidan-Phan/AnalogCal</text>'
-           '<text x="82" y="414" font-family="Inter" font-size="19" fill="#8E8C99">Animated from the app\'s design.</text>')
+           '<text x="82" y="414" font-family="Inter" font-size="19" fill="#8E8C99">Animated from the app\'s design.</text>'
+           '<text x="82" y="440" font-family="Inter" font-size="19" fill="#8E8C99">Not every feature has been tried on a watch yet.</text>')
     return bg() + a + c + txt + fade(t, d, out=0.6)
 
 
