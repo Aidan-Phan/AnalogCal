@@ -31,6 +31,15 @@ struct FaceTheme {
     var slimHands: Bool
     var dullOpacity: Double
     var pastOpacity: Double
+    /// How the highlighted event's label pill is drawn: Amethyst uses an
+    /// outlined pill, Chalk a filled one (v7 on the design canvas).
+    enum LabelStyle { case filled, outlined }
+    var labelStyle: LabelStyle
+    /// Inside of an outlined pill, and of the part of any pill that runs
+    /// past the event's real end only to make room for its label.
+    var pillInterior: Color
+    /// Label text on an outlined pill.
+    var outlinedText: Color
 
     static let amethyst = FaceTheme(
         id: "amethyst",
@@ -51,7 +60,10 @@ struct FaceTheme {
         numeralRadius: 112,
         slimHands: true,
         dullOpacity: 0.5,
-        pastOpacity: 0.3)
+        pastOpacity: 0.3,
+        labelStyle: .outlined,
+        pillInterior: Color(rgb: 0x1A1540),
+        outlinedText: Color.white)
 
     static let chalk = FaceTheme(
         id: "chalk",
@@ -72,7 +84,10 @@ struct FaceTheme {
         numeralRadius: 106,
         slimHands: false,
         dullOpacity: 0.5,
-        pastOpacity: 0.3)
+        pastOpacity: 0.3,
+        labelStyle: .filled,
+        pillInterior: Color.white,
+        outlinedText: Color(rgb: 0x111316))
 
     static let all = [amethyst, chalk]
 
@@ -99,6 +114,8 @@ struct FaceTheme {
         t.heart = heart.opacity(0.5); t.battery = battery.opacity(0.5); t.free = free.opacity(0.5)
         t.events = events.map { $0.opacity(0.5) }
         t.onEvents = events.map { _ in Color.white.opacity(0.85) }
+        t.pillInterior = .black
+        t.outlinedText = Color.white.opacity(0.85)
         return t
     }
 

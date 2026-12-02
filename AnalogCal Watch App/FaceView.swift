@@ -141,7 +141,9 @@ struct FaceView: View {
 
         guard let seg = nextSeg, let next else { return }
         let r = seg.isPM ? Self.innerR : Self.outerR
-        let tabW: CGFloat = seg.isPM ? 18 : 24
+        let tabW: CGFloat = seg.isPM ? 24 : 30
+        let size: CGFloat = seg.isPM ? 14 : 18
+        let spacing: CGFloat = 1.4
         let col = color(for: next)
 
         // Dotted lead-in from "now" to the start of the next event.
@@ -153,24 +155,86 @@ struct FaceView: View {
             }
         }
 
-        let (a, b) = trimmed(r, tabW, seg.startHour, seg.endHour)
-        if !lowPower {
-            var glow = ctx
-            glow.opacity = 0.18
-            glow.stroke(arc(r, from: a, to: b), with: .color(col), style: StrokeStyle(lineWidth: tabW + 10, lineCap: .round))
-        }
-        ctx.stroke(arc(r, from: a, to: b), with: .color(col), style: StrokeStyle(lineWidth: tabW, lineCap: .round))
+        // The pill starts where the event starts. When the label doesn't fit
+        // over the event, the pill grows past the event's end (stopping before
+        // the next event on this ring, 12 o'clock, or 2.5 hours from the start),
+        // and only the part over the event is drawn solid, so the pill never
+        // overstates how long the event runs.
+        let hoursPerUnit = 12 / Double(2 * CGFloat.pi * r)
+        let cap = Double(tabW / 2) * hoursPerUnit
+        let (a, eventEnd) = trimmed(r, tabW, seg.startHour, seg.endHour)
+        let realEnd = seg.endHour
+        let title = next.title.uppercased()
+        let suffix = Self.countdown(to: next, now: now)
+        let needed = Double(labelWidth(ctx, title + " · " + suffix, size: size, spacing: spacing) + size * 0.8) * hoursPerUnit
+        let laterStart = segments
+            .filter { $0.isPM == seg.isPM && $0.id != seg.id && $0.startHour >= seg.endHour - 0.001 }
+            .map(\.startHour).min() ?? 12
+        let limit = min(laterStart, 12, seg.startHour + 2.5) - cap - 4 * hoursPerUnit
+        let b = max(eventEnd, min(a + needed, limit))
+        let extended = b + cap > realEnd + 0.001
+        let pill = arc(r, from: a, to: b)
+        let style = StrokeStyle(lineWidth: tabW, lineCap: .round)
+        let inside = StrokeStyle(lineWidth: tabW - 5, lineCap: .round)
 
-        drawArcLabel(ctx, title: next.title.uppercased(), suffix: Self.countdown(to: next, now: now),
-                     r: r, from: a, to: b, size: seg.isPM ? 11 : 14, color: onColor(for: next))
+        // Over the event: solid (filled), or a full-strength border (outlined).
+        var overEvent = ctx
+        overEvent.clip(to: sector(from: a - cap - 0.5, to: extended ? realEnd : realEnd + 0.5,
+                                  inner: r - tabW, outer: r + tabW))
+        if !lowPower {
+            var glow = overEvent
+            glow.opacity = 0.18
+            glow.stroke(pill, with: .color(col), style: StrokeStyle(lineWidth: tabW + 10, lineCap: .round))
+        }
+        overEvent.stroke(pill, with: .color(col), style: style)
+        if theme.labelStyle == .outlined {
+            overEvent.stroke(pill, with: .color(theme.pillInterior), style: inside)
+        }
+        let eventText = theme.labelStyle == .outlined ? theme.outlinedText : onColor(for: next)
+        drawArcLabel(overEvent, title: title, suffix: suffix, r: r, from: a, to: b,
+                     size: size, spacing: spacing, color: eventText)
+
+        // Past the event's end: only an outline (filled) or a faint border
+        // (outlined), so it reads as room for the label, not more event.
+        guard extended else { return }
+        var room = ctx
+        room.clip(to: sector(from: realEnd, to: b + cap + 0.5, inner: r - tabW, outer: r + tabW))
+        var border = room
+        if theme.labelStyle == .outlined { border.opacity = 0.4 }
+        border.stroke(pill, with: .color(col), style: style)
+        room.stroke(pill, with: .color(theme.pillInterior), style: inside)
+        let roomText = theme.labelStyle == .outlined ? theme.outlinedText : theme.text
+        drawArcLabel(room, title: title, suffix: suffix, r: r, from: a, to: b,
+                     size: size, spacing: spacing, color: roomText)
+    }
+
+    /// A ring-shaped slice of the dial between two hours, used to clip the pill.
+    private func sector(from h1: Double, to h2: Double, inner: CGFloat, outer: CGFloat) -> Path {
+        var p = arc(outer, from: h1, to: h2)
+        p.addArc(
+            center: Self.center, radius: inner,
+            startAngle: .radians(h2 / 12 * 2 * Double.pi - Double.pi / 2),
+            endAngle: .radians(h1 / 12 * 2 * Double.pi - Double.pi / 2),
+            clockwise: true)
+        p.closeSubpath()
+        return p
+    }
+
+    /// Width of a label as drawArcLabel lays it out, glyph by glyph.
+    private func labelWidth(_ ctx: GraphicsContext, _ s: String, size: CGFloat, spacing: CGFloat) -> CGFloat {
+        let font = Font.system(size: size, weight: .bold)
+        return s.reduce(0) { sum, ch in
+            let w = ctx.resolve(Text(String(ch)).font(font)).measure(in: CGSize(width: 200, height: 200)).width
+            return sum + (ch == " " ? max(w, size * 0.3) : w) + spacing
+        }
     }
 
     /// Writes the next event's name and countdown along its arc, upright on
     /// both the top and bottom halves of the dial.
     private func drawArcLabel(_ ctx: GraphicsContext, title: String, suffix: String,
-                              r: CGFloat, from h1: Double, to h2: Double, size: CGFloat, color: Color) {
+                              r: CGFloat, from h1: Double, to h2: Double, size: CGFloat,
+                              spacing: CGFloat, color: Color) {
         let font = Font.system(size: size, weight: .bold)
-        let spacing: CGFloat = 0.8
         let available = CGFloat((h2 - h1) / 12 * 2 * Double.pi) * r - size * 0.6
 
         func glyphs(_ s: String) -> [(GraphicsContext.ResolvedText, CGFloat)] {

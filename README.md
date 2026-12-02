@@ -13,6 +13,8 @@ not recorded from a watch, and it shows features that haven't all been tried on 
 
 ![Amethyst and Chalk faces](design/faces.png)
 
+The images and demo above show the earlier, smaller event label, not the current pill.
+
 ## Status
 
 This is a personal project and a work in progress. The dial showing today's events has run on a real watch
@@ -25,11 +27,14 @@ so it may not work as described.
 
 - **Your day around the dial:** events before noon on the outer ring, noon to midnight on the inner. Finished
   events fade, and the half of the day you're not in is dimmed. All-day events aren't shown.
-- **Next event on its arc:** the next event's arc is thicker and labelled with its name and a countdown. Long
-  names are cut short with "…" to fit.
 
 ### Not yet tried on a watch
 
+- **Next event label:** the next event is labelled on the dial with its name and a countdown, on a pill:
+  outlined on Amethyst, filled on Chalk. When the name doesn't fit over the event, the pill grows past it
+  (stopping before the next event on that ring, 12 o'clock, or 2.5 hours from the start), and only the part
+  over the event is solid, so the pill still shows how long the event really is. Names that still don't fit
+  are cut short with "…". (An earlier, smaller version of this label has run on a watch; this one hasn't.)
 - **Two faces:** Amethyst (purple and gold) and Chalk (white). Long-press the dial to open Settings and switch.
 - **Digital Crown:** each click moves the label to the next or previous event today. Four seconds after you
   stop turning, it goes back to the next event.
